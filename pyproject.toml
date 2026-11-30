@@ -20,8 +20,10 @@ dependencies = ["k-Wave-python @ git+https://github.com/waltsims/k-wave-python.g
 [project.optional-dependencies]
 # GPU acceleration (works on Linux/Windows with CUDA)
 gpu = [
-    "cupy>=13.6.0",
+    "cupy-cuda12x>=13.6.0,<14",
 ]
+
+demo = ["jupyterlab", "nbclient", "nbconvert", "ipykernel"]
 
 # Development dependencies
 dev = [

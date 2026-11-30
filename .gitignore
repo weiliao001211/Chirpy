@@ -29,6 +29,13 @@ trace/
 .pytest_cache/
 
 data/
+!data/
+data/*
+!data/phantom_c_0p5mm.npz
+!data/phantom_c.json
+!data/README.md
+
+.ipynb_checkpoints/
 
 # Virtual environment
 .venv/

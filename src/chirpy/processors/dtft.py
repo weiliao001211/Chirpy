@@ -21,17 +21,23 @@ class DTFT(BaseProcessor):
     """
     Convert time-domain traces into frequency-domain spectra at specified frequencies.
 
-            X(r,t; f_k) = sum_n x(r,t; t_n) * exp(-1j*2π*f_k*t_n) * Δt
+            X(r,t; f_k) = sum_n x(r,t; t_n) * exp(sign_conv*1j*2π*f_k*t_n) * Δt
 
     Parameters
     ----------
     freqs
         One-dimensional array with the target frequencies in Hz.
+    sign_conv : {-1, +1}, default -1
+        Sign of the Fourier exponent. The default retains the original transform;
+        +1 matches the positive-exponent frequency-domain backend.
     """
 
-    def __init__(self, freqs: np.ndarray):
+    def __init__(self, freqs: np.ndarray, *, sign_conv: int = -1):
         if freqs.ndim != 1:
             raise ValueError("`freqs` must be 1-D.")
+        if sign_conv not in (-1, 1):
+            raise ValueError("`sign_conv` must be -1 or +1.")
+        self._sign_conv = int(sign_conv)
         self._freqs = freqs.astype(float, copy=False)
 
     # ------------------------------------------------------------------ #
@@ -46,7 +52,7 @@ class DTFT(BaseProcessor):
         dt = float(np.diff(t).mean())  # time step
 
         # build DTFT kernel of shape (F, T)
-        kernel = (np.exp(-1j * 2 * np.pi * np.outer(self._freqs, t)) * dt).astype(
+        kernel = (np.exp(self._sign_conv * 1j * 2 * np.pi * np.outer(self._freqs, t)) * dt).astype(
             np.complex128, copy=False
         )
 

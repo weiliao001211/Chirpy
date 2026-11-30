@@ -450,11 +450,11 @@ class ImageData(DataContainer):
         zx = new_grid.nx / nx_src
 
         if np.iscomplexobj(self.array):
-            re = ndi_zoom(self.array.real, zoom=(zy, zx), order=order, prefilter=True)
-            im = ndi_zoom(self.array.imag, zoom=(zy, zx), order=order, prefilter=True)
+            re = ndi_zoom(self.array.real, zoom=(zy, zx), order=order, prefilter=True, mode="nearest")
+            im = ndi_zoom(self.array.imag, zoom=(zy, zx), order=order, prefilter=True, mode="nearest")
             return re + 1j * im
         else:
-            return ndi_zoom(self.array, zoom=(zy, zx), order=order, prefilter=True)
+            return ndi_zoom(self.array, zoom=(zy, zx), order=order, prefilter=True, mode="nearest")
 
     def _resample_to(
         self,
@@ -552,37 +552,34 @@ class ImageData(DataContainer):
         )
 
     def downsample_to(
-        self, new_grid, *, order: int = 1, allow_stretch: bool = False
+        self,
+        new_grid,
+        *,
+        mode: str = "zoom",
+        method: str = "linear",
+        order: int = 1,
+        allow_stretch: bool = False,
     ) -> "ImageData":
         """
-        Downsample to a coarser grid using fast pixel scaling.
+        Downsample to a coarser grid.
 
         Parameters
         ----------
         new_grid : Any
             Target coarser grid.
+        mode : {"zoom", "interp"}, optional
+            Resampling mode. "zoom" uses pixel-based scaling; "interp" uses
+            coordinate-based interpolation if a source grid is available.
+        method : {"linear", "nearest"}, optional
+            Interpolation method used when mode="interp".
         order : int, optional
-            Spline order for pixel scaling (zoom). Default 1.
+            Spline order used when mode="zoom".
         allow_stretch : bool, optional
-            Allow extent mismatch when using pixel scaling. Default False.
-
-        Returns
-        -------
-        ImageData
-            A new `ImageData` resampled to `new_grid` via pixel scaling.
-
-        Raises
-        ------
-        ValueError
-            If the target grid is finer than the source (based on grid attributes
-            or array shapes when `self.grid` is None).
-
-        Notes
-        -----
-        This method enforces that the target is coarser:
-        - With a source grid: `new_grid.nx <= self.grid.nx` and `new_grid.ny <= self.grid.ny`.
-        - Without a source grid: compare array shape to `new_grid` shape.
+            Allow extent mismatch when using pixel scaling.
         """
+        if mode not in ("zoom", "interp"):
+            raise ValueError("mode must be 'zoom' or 'interp'.")
+
         if self.grid is not None:
             if new_grid.nx > self.grid.nx or new_grid.ny > self.grid.ny:
                 raise ValueError("Target grid is finer; use upsample_to().")
@@ -592,7 +589,11 @@ class ImageData(DataContainer):
                 raise ValueError("Target grid is finer; use upsample_to().")
 
         return self._resample_to(
-            new_grid, mode="zoom", order=order, allow_stretch=allow_stretch
+            new_grid,
+            mode=mode,
+            method=method,
+            order=order,
+            allow_stretch=allow_stretch,
         )
 
     def upsample_to(self, new_grid, *, method: str = "linear") -> "ImageData":
