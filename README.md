@@ -10,6 +10,26 @@ This project is a fork and extension of the original work by Wei Liao ([original
 
 For time domain simulation, [k-Wave-python](https://github.com/waltsims/k-wave-python) is used. Chirpy targets the unified `kspaceFirstOrder()` API introduced in `k-Wave-python>=0.6.0`, defaulting to the C++ backend while also supporting the NumPy/CuPy solver. Chirpy also normalizes the `v0.6.1` C-order sensor-output change and the remaining backend-specific source-row ordering internally. For frequency domain simulation on a GPU [CuPy](https://cupy.dev/) is used.
 
+## Start with the three demos
+
+The [demo notebooks](examples/demo/README.md) show time-domain acquisition,
+time-domain inversion, and frequency-domain inversion using the included Phantom C.
+They use the current parallel and batched implementations in `src/chirpy`, with
+no dependency on research scripts outside the package.
+
+```bash
+git clone https://github.com/weiliao001211/Chirpy.git
+cd Chirpy
+python -m pip install -e '.[gpu,demo]'
+jupyter lab examples/demo
+```
+
+Run notebook 01 first; notebooks 02 and 03 read its saved acquisition.
+The [WaveOperator guide](docs/wave_operator.md) describes its public interface
+and internal organization.
+The TD demos use `kwave_backend="python"` explicitly. The `gpu` extra installs
+the CUDA 12 CuPy wheel; see the [demo guide](examples/demo/README.md) for CPU use.
+
 ## Installation
 
 ### Prerequisites
@@ -22,7 +42,7 @@ For time domain simulation, [k-Wave-python](https://github.com/waltsims/k-wave-p
 Install the core package with CPU-only dependencies:
 
 ```bash
-git clone https://github.com/elma16/chirpy.git
+git clone https://github.com/weiliao001211/Chirpy.git
 cd chirpy
 pip install .
 ```

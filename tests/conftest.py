@@ -44,6 +44,8 @@ def _kwave_binary_startup_issue(binary_path: Path) -> str | None:
             [str(binary_path)],
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=5,
             check=False,
         )

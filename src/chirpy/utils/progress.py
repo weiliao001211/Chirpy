@@ -29,7 +29,7 @@ class Progress:
     def __init__(self, cfg: Optional[ProgressConfig] = None):
         self.cfg = cfg or ProgressConfig()
         self._tqdm = None
-        if self.cfg.enabled and _tty_available() and self.cfg.backend == "tqdm":
+        if self.cfg.enabled and self.cfg.backend == "tqdm":
             try:
                 from tqdm.auto import tqdm as _tqdm
 
