@@ -135,16 +135,16 @@ class HelmholtzAdjointGrad(GradientEvaluator):
             kind="alpha" : external alpha_coeff in dB/(MHz^y cm).
 
         Backward compatibility:
-            if kind is None and op._atten_phase=True, use "alpha".
-            if kind is None and model is complex, use "s".
+            complex models use internal "s" or "alpha0", selected by
+            op._atten_phase. Real models use external "c" or "alpha".
             otherwise use "c".
         """
         if kind is None:
+            if model is not None and np.iscomplexobj(np.asarray(model)):
+                return "alpha0" if bool(self._op._atten_phase) else "s"
+
             if bool(self._op._atten_phase):
                 return "alpha"
-
-            if model is not None and np.iscomplexobj(np.asarray(model)):
-                return "s"
 
             return "c"
 
@@ -372,7 +372,12 @@ class HelmholtzAdjointGrad(GradientEvaluator):
         pred, m_internal = self._ensure_forward(m, kind=kind_eff)
 
         WF = self._op.get_field("WF")
-        K = self._external_deriv_fn(m_internal, self._op, kind_eff)
+        if self._custom_deriv_fn is None:
+            K = self._external_deriv_fn(m_internal, self._op, kind_eff)
+        else:
+            K = self._custom_deriv_fn(m_internal, self._op)
+            if bool(self._op._atten_phase):
+                K = 1j * np.sign(self._op._sign) * K
 
         ny, nx, n_tx = WF.shape
         d = np.asarray(direction, dtype=np.float64)
@@ -506,6 +511,13 @@ class HelmholtzAdjointGrad(GradientEvaluator):
                 "_apply_k2_mass_adjoint_to_lambda expects a 2-D adjoint field, "
                 f"got shape {L.shape}."
             )
+
+        # Transpose of the interior-row restriction in the Born source.
+        # Adjoint boundary values can be nonzero even though forward ones
+        # vanish, since the matrix's boundary equations are identity rows.
+        L = L.copy()
+        L[[0, -1], :] = 0
+        L[:, [0, -1]] = 0
 
         out = (1.0 - d - e) * L.copy()
 

@@ -88,26 +88,31 @@ def trial_value(fun, model, *, kind):
             op.record_full_wf = record_wf
 
 
-def accept_step(step, before, evaluate, *, max_backtracks=2, verbose=False):
+def accept_step(step, before, evaluate, *, max_backtracks=2, verbose=False,
+                armijo_slope=None, c1=1e-4, shrink=.5):
     """Try the original step and up to max_backtracks halvings, then reject.
 
     evaluate(step) applies a trial model and returns its objective. A rejected
     step is returned as zero; the caller restores its model and optimizer state.
-    NaN/Inf are failures. This is a non-increase check, not an Armijo test.
+    NaN/Inf are failures. With armijo_slope, use sufficient decrease; otherwise
+    retain the non-increase check used by explicit Born/fixed steps.
     """
     if not np.isfinite(before):
         raise FloatingPointError("CG acceptance requires a finite pre-update objective.")
     step = np.array(step, dtype=np.float64, copy=True)
+    if max_backtracks < 0 or not 0 < shrink < 1:
+        raise ValueError('Backtracking requires non-negative retries and 0 < shrink < 1.')
     if not np.any(step):
         return step, float(before), 0, True
     for retries in range(max_backtracks + 1):
         after = float(evaluate(step))
-        if np.isfinite(after) and after <= before:
+        limit = before if armijo_slope is None else before + c1 * float(np.sum(step * armijo_slope))
+        if np.isfinite(after) and after <= limit:
             return step, after, retries, True
         if verbose:
             print(f"    acceptance: Phi_trial={after:.6e} > Phi0={before:.6e} or nonfinite")
         if retries < max_backtracks:
-            step *= 0.5
+            step *= shrink
             if verbose:
                 print(f"    acceptance: halve step ({retries + 1}/{max_backtracks})")
     if verbose:

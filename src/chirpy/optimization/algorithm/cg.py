@@ -14,19 +14,19 @@ Key Features
 - **Closed-form step size alpha_k** using first-order Taylor expansion
   of the data-space misfit:
 
-      alpha = - (g_filtered · d) / ||dREC||^2
+      alpha = - (g_raw · d) / ||J d||^2
 
 - **Mode switching** to control which part of the model is updated:
 
       mode = 'real'   → updates Re{m}
-      mode = 'imag'   → updates Im{m}, respecting sign convention
+      mode = 'imag'   → updates the positive internal attenuation Im{m}
       mode = 'full'   → updates both parts of m
 
 - **Online Recorder**
   At each iteration k, the following tensors are recorded:
 
       recorder["vel"]    [:, :, k] → velocity (1 / Re{m})
-      recorder["atten"]  [:, :, k] → attenuation (2π * Im{m} * sign)
+      recorder["atten"]  [:, :, k] → attenuation (2π * Im{m})
       recorder["grad"]   [:, :, k] → filtered gradient g_k
       recorder["search"][:, :, k] → search direction d_k
 
@@ -139,8 +139,20 @@ class CG(Optimizer):
 
     # ---------------- closed-form α ---------------- #
     def _closed_alpha(
-        self, d: np.ndarray, g_filt: np.ndarray, op: HelmholtzOperator
+        self, d: np.ndarray, g_raw: np.ndarray, op: HelmholtzOperator,
+        *, fun=None, model=None,
     ) -> float:
+        # Use the gradient's Jacobian so stencil mass, parameter units and
+        # source estimation are identical in the gradient and Born step.
+        jvp = getattr(getattr(fun, "_ge", None), "directional_data_perturbation", None)
+        if callable(jvp):
+            kind = "alpha0" if self._mode == "imag" else "s"
+            dREC = jvp(model, np.real(d), kind=kind)
+            num = -float(np.vdot(g_raw, d).real)
+            den = float(np.sum(np.abs(dREC) ** 2)) + 1e-30
+            return num / den
+
+        # Compatibility fallback for gradient implementations without a Jv API.
         ny, nx = op.ny, op.nx
         VSRC = op.get_field("VSRC")  # (ny,nx,Tx)
         scaling = op.get_field("scaling")  # (Tx,)
@@ -156,7 +168,7 @@ class CG(Optimizer):
                 vals = PERT_WV[:, :, s].ravel(order="F")[op._gid[idx]]
                 dREC[s, idx] = -scaling[s] * vals
 
-        num = -np.dot(g_filt.ravel(order="F"), d.ravel(order="F"))
+        num = -float(np.vdot(g_raw, d).real)
         den = np.sum(np.abs(dREC) ** 2, dtype=np.float64) + 1e-30
         return num / den
 
@@ -180,16 +192,18 @@ class CG(Optimizer):
         self._d, self._g_prev = d, g_proj.copy()
 
         # 3) step length
-        alpha = self._closed_alpha(d, g_filt, op)
+        alpha = self._closed_alpha(d, g_raw, op, fun=fun, model=m.array)
 
         # 4) model update
         if self._mode == "imag":
-            m.array[:] += 1j * np.sign(op._sign) * alpha * d
+            # The internal imaginary variable is positive alpha0. The
+            # Helmholtz operator applies the Fourier sign in its wavenumber.
+            m.array[:] += 1j * alpha * d
         else:
             m.array[:] += alpha * d
 
         # 5) recorder & visualiser
-        atten = 2 * np.pi * np.imag(m.array) * np.sign(op._sign)
+        atten = 2 * np.pi * np.imag(m.array)
         self._rec["vel"].append(vel.copy())
         self._rec["atten"].append(atten.copy())
         self._rec["grad"].append(g_filt.copy())
@@ -251,7 +265,7 @@ class CG(Optimizer):
                 vel = 1.0 / np.maximum(np.real(m0.array), 1e-12)
 
                 if self._mode == "imag":
-                    atten_native = 2 * np.pi * np.imag(m0.array) * np.sign(op._sign)
+                    atten_native = 2 * np.pi * np.imag(m0.array)
                     self._rec["atten"].append(atten_native.copy())
 
                     viz.update(

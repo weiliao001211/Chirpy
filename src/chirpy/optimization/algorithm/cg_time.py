@@ -32,6 +32,10 @@ class CG_Time(Optimizer):
 
     Step modes
     ----------
+    ``step_mode="auto"`` (default) uses Born steps when the gradient provides
+    directional data perturbations, and Armijo backtracking for legacy gradients.
+    Explicit ``step_mode="born"`` requires that capability.
+
     ``step_mode="born"`` uses the continuous-time least-squares Born step
 
         Phi(m) = 0.5 * sum_t ||r(t)||^2 * dt,
@@ -64,9 +68,11 @@ class CG_Time(Optimizer):
 
     Notes
     -----
-    - No BB or Armijo. Unencoded updates check objective increase/nonfinite values;
-      encoded updates skip candidate objectives unless check_encoded_step=True.
-      including the final step: two halvings for CG, six for steepest descent.
+    - Explicit Born/fixed modes use the existing non-increase check.
+      Legacy/explicit Armijo mode uses sufficient decrease with c1/shrink/max_ls.
+      Explicit Born/fixed unencoded updates check objective increase, including
+      the final step: two halvings for CG, six for steepest descent. Encoded
+      Born/fixed updates skip candidate objectives unless check_encoded_step=True.
       Rejection of deterministic steepest descent stops with stalled=True.
     - ``born`` mode requires the gradient evaluator attached to ``fun`` to
       implement ``directional_data_perturbation(...)``.
@@ -88,13 +94,13 @@ class CG_Time(Optimizer):
     def __init__(
         self,
         *,
-        c1: float = 1e-4,          # kept for compatibility; unused
-        shrink: float = 0.5,       # kept for compatibility; unused
-        max_ls: int = 10,          # kept for compatibility; unused
+        c1: float = 1e-4,
+        shrink: float = 0.5,
+        max_ls: int = 10,
         viz: Optional[Visualizer] = None,
         progress: Progress | None = None,
         delta: float | None = None,
-        step_mode: str = "born",
+        step_mode: str = "auto",
         recompute_prev_grad_for_beta: bool = False,
         allow_negative_alpha: bool = False,
         check_encoded_step: bool = False,
@@ -143,6 +149,8 @@ class CG_Time(Optimizer):
         self._delta = float(delta) if delta is not None else None
         mode = str(step_mode).strip().lower()
         aliases = {
+            "auto": "auto",
+            "armijo": "armijo",
             "born": "born",
             "fixed": "fixed",
             "fix": "fixed",
@@ -150,7 +158,7 @@ class CG_Time(Optimizer):
         }
         if mode not in aliases:
             raise ValueError(
-                "step_mode must be 'born' or 'fixed' "
+                "step_mode must be 'auto', 'armijo', 'born' or 'fixed' "
                 "(aliases: 'fix', 'fix_step')."
             )
         self._step_mode = aliases[mode]
@@ -1085,8 +1093,17 @@ class CG_Time(Optimizer):
         # --------------------------------------------------------------
         # Step length
         # --------------------------------------------------------------
-        if self._step_mode == "fixed":
+        step_mode = self._step_mode
+        if step_mode == "auto":
+            step_mode = ("born" if callable(getattr(getattr(fun, "_ge", None),
+                                                  "directional_data_perturbation", None))
+                         else "armijo")
+        if step_mode == "fixed":
             alpha = self._fixed_alpha(d, verb=verb)
+            delta_d = None
+            self._last_born_info = {}
+        elif step_mode == "armijo":
+            alpha = self._last_alpha if self._last_alpha > 0 else _ALPHA_FALLBACK
             delta_d = None
             self._last_born_info = {}
         else:
@@ -1137,7 +1154,7 @@ class CG_Time(Optimizer):
             return trial_value(fun, m.array, kind=kind)
 
         steepest = (beta == 0.0)
-        if encoded and not self._check_encoded_step:
+        if encoded and not self._check_encoded_step and step_mode != "armijo":
             candidate = m_old + float(alpha)*d
             accepted = bool(np.isfinite(candidate).all() and np.isfinite(alpha))
             retries, accepted_step = 0, float(alpha) if accepted else 0.
@@ -1152,7 +1169,10 @@ class CG_Time(Optimizer):
         else:
             accepted_step, misfit_after, retries, accepted = accept_step(
                 alpha, misfit_before, evaluate,
-                max_backtracks=6 if steepest else 2, verbose=verb,
+                max_backtracks=(self._mls - 1 if step_mode == "armijo" else 6 if steepest else 2),
+                verbose=verb,
+                armijo_slope=float(np.vdot(g, d).real) if step_mode == "armijo" else None,
+                c1=self._c1, shrink=self._sh if step_mode == "armijo" else .5,
             )
         self._stalled = (not accepted) and steepest and not encoded
         alpha = float(accepted_step)
@@ -1325,7 +1345,7 @@ class CG_Time(Optimizer):
 
             g = self._step(g, m0, fun, kind=kind, verb=verbose, last=is_last)
             if self._stalled:
-                print("    steepest-descent step rejected after six halvings -> stop (stalled, not converged)")
+                print("    steepest-descent backtracking exhausted -> stop (stalled, not converged)")
                 break
 
             if hasattr(it, "set_postfix"):

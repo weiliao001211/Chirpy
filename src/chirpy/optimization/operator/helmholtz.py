@@ -459,6 +459,11 @@ class HelmholtzOperator(Operator):
         out[:-1, 1:] += (e / 4.0) * Q[1:, :-1, ...]
         out[:-1, :-1, ...] += (e / 4.0) * Q[1:, 1:, ...]
 
+        # The outer matrix rows impose u=0, independent of k^2. They must
+        # never receive a parameter-dependent Born source.
+        out[[0, -1], ...] = 0
+        out[:, [0, -1], ...] = 0
+
         return out
 
     def linearized_forward_from_source(

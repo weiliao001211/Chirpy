@@ -8,10 +8,6 @@ from __future__ import annotations
 import time
 
 import numpy as np
-from kwave.ksensor import kSensor
-from kwave.ksource import kSource
-from kwave.kspaceFirstOrder import _expand_for_pml_outside
-from chirpy.optimization.operator._kwave_python import Simulation
 from kwave.utils.conversion import db2neper
 
 from chirpy.optimization.algorithm import CG_Time, SGD
@@ -25,25 +21,7 @@ def _host(array, xp):
 
 
 def _simulation(op, mask, source_rows, rx_mask=None):
-    source = kSource()
-    source.mask = source.p_mask = mask
-    source.p = op._pmat_internal_f_to_kwave_c(mask, source_rows)
-    source.p_mode = op.src_mode
-    sensor = kSensor(mask=rx_mask, record=["p"] if rx_mask is not None else ["p_final"])
-    grid, medium = op._grid_tpl, op.medium
-    pml = (op.pml_y_size, op.pml_x_size)
-    if not op.pml_inside:
-        grid, medium, source, sensor = _expand_for_pml_outside(grid, medium, source, sensor, pml)
-        interior = tuple(slice(n, -n if n else None) for n in pml)
-    else:
-        interior = (slice(None), slice(None))
-    sim = Simulation(
-        grid, medium, source, sensor,
-        device=op._kwave_device, dtype=op._kwave_dtype,
-        pml_size=pml, pml_alpha=(op.pml_y_alpha, op.pml_x_alpha),
-        use_sg=True, use_kspace=True, smooth_p0=False, quiet=True,
-    ).setup()
-    return sim, interior
+    return op._backend.create_simulation(mask, source_rows, rx_mask)
 
 
 def _receivers(op, sim, rx_mask, tx_idx=None):

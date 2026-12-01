@@ -25,6 +25,8 @@ jupyter lab examples/demo
 ```
 
 Run notebook 01 first; notebooks 02 and 03 read its saved acquisition.
+The [WaveOperator guide](docs/wave_operator.md) describes its public interface
+and internal organization.
 The TD demos use `kwave_backend="python"` explicitly. The `gpu` extra installs
 the CUDA 12 CuPy wheel; see the [demo guide](examples/demo/README.md) for CPU use.
 
