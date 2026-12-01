@@ -17,18 +17,17 @@ time-domain inversion, and frequency-domain inversion using the included Phantom
 They use the current parallel and batched implementations in `src/chirpy`, with
 no dependency on research scripts outside the package.
 
+After the [standard installation](#installation), launch JupyterLab:
+
 ```bash
-git clone https://github.com/weiliao001211/Chirpy.git
-cd Chirpy
-python -m pip install -e '.[gpu,demo]'
 jupyter lab examples/demo
 ```
 
 Run notebook 01 first; notebooks 02 and 03 read its saved acquisition.
 The [WaveOperator guide](docs/wave_operator.md) describes its public interface
 and internal organization.
-The TD demos use `kwave_backend="python"` explicitly. The `gpu` extra installs
-the CUDA 12 CuPy wheel; see the [demo guide](examples/demo/README.md) for CPU use.
+The TD demos use `kwave_backend="python"` explicitly; see the
+[demo guide](examples/demo/README.md) for execution settings.
 
 ## Installation
 
@@ -45,6 +44,12 @@ Install the core package with CPU-only dependencies:
 git clone https://github.com/weiliao001211/Chirpy.git
 cd chirpy
 pip install .
+```
+
+For notebooks, also install Jupyter:
+
+```bash
+python -m pip install jupyterlab ipykernel
 ```
 
 Users should also be aware of [some data made available by Wei](https://github.com/weiliao001211/PHAS0077-Research-Project/releases/tag/data).

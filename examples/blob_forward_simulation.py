@@ -1,6 +1,6 @@
 """Single-Tx forward simulation through a Gaussian sound-speed blob.
 
-Run: python examples/blob_simulation.py
+Run: python examples/blob_forward_simulation.py
 """
 from pathlib import Path
 
@@ -13,7 +13,7 @@ from chirpy.signals import GaussianModulatedPulse
 from chirpy.utils.progress import Progress
 
 
-OUTPUT_DIR = Path(__file__).resolve().parents[1] / "outputs/blob_simulation"
+OUTPUT_DIR = Path(__file__).resolve().parents[1] / "outputs/blob_forward_simulation"
 USE_GPU = False
 N_GRID = 240
 DX = 1e-3

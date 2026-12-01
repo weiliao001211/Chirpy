@@ -1,15 +1,14 @@
 # Chirpy demos
 
-Install Chirpy and the notebook dependencies from the repository root:
+Follow the [standard Chirpy and Jupyter installation](../../README.md#installation),
+then launch JupyterLab from the repository root:
 
 ```bash
-python -m pip install -e '.[gpu,demo]'
 jupyter lab examples/demo
 ```
 
-The GPU extra uses the CUDA 12 CuPy wheel. For CPU execution, install `.[demo]`
-and set `USE_GPU = False`. In notebook 02 also set `DEVICE_IDS = (None,)`.
-Only install one CuPy distribution in an environment.
+For CPU execution, set `USE_GPU = False`. In notebooks 02 and 03 also set
+`DEVICE_IDS = (None,)`.
 
 Run notebook 01 first, followed by either reconstruction notebook:
 
