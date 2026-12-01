@@ -26,8 +26,7 @@ Notebook 02 defaults to three updates per stage. Notebook 03 uses three updates
 per frequency, with 50 kHz spacing and a 25 kHz offset for the joint stage.
 
 The acquisition stores its source and physics settings, which both inversion
-notebooks reuse. No measured-data files, water calibration, or `examples/paper`,
-`examples/real`, or `examples/td_atten` modules are required.
+notebooks reuse.
 
 The notebooks define geometry, operator, gradient, objective, and optimizer
 explicitly. `chirpy.experimental` contains the current parallel TD workers and
